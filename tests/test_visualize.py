@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image
 
+from explorer.lib.prediction_panels import split_prediction_panel
 from microscopy_analysis.eval.visualize import (
     class_index_to_rgb,
     error_map_rgba,
@@ -39,7 +40,7 @@ def test_make_prediction_panel_dimensions() -> None:
     pred_rgb = class_index_to_rgb(mask, "super", num_classes=3)
     panel = make_prediction_panel(image, target_rgb, pred_rgb, error_map_rgba(mask, mask))
     assert panel.width == 32 * 4
-    assert panel.height >= 24
+    assert panel.height >= 24 + 36  # image + larger label bar
 
 
 def test_overlay_mask_resizes_to_image() -> None:
@@ -47,3 +48,16 @@ def test_overlay_mask_resizes_to_image() -> None:
     mask_rgb = np.full((20, 10, 3), 255, dtype=np.uint8)
     out = overlay_mask(image, mask_rgb)
     assert out.size == image.size
+
+
+def test_split_prediction_panel_crops_label_bars() -> None:
+    image = Image.new("RGB", (40, 30), color=(180, 180, 180))
+    mask = np.zeros((30, 40), dtype=np.uint8)
+    mask[:15, :] = 1
+    target_rgb = class_index_to_rgb(mask, "super", num_classes=3)
+    panel = make_prediction_panel(image, target_rgb, target_rgb, error_map_rgba(mask, mask))
+    tiles = split_prediction_panel(panel)
+    assert len(tiles) == 4
+    assert all(t.width == 40 for t in tiles)
+    # Baked-in label bar removed; content height should match the source image.
+    assert all(t.height == 30 for t in tiles)

@@ -84,7 +84,7 @@ def render_run_dashboard(
     if per_class_fig is not None:
         st.pyplot(per_class_fig, clear_figure=True)
 
-    st.markdown("**Validation predictions**")
+    st.subheader("Validation predictions")
     panels = list_panels(run.run_dir, split)
     can_generate = (
         allow_live_inference and run.has_best and config_path is not None and torch_available()
