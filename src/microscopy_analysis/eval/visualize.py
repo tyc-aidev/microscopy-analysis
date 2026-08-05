@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 # NASA Super RGB convention (matrix / secondary / tertiary).
 SUPER_CLASS_COLORS: tuple[tuple[int, int, int], ...] = ((0, 0, 0), (255, 0, 0), (0, 0, 255))
@@ -49,12 +49,23 @@ def overlay_mask(
     return Image.alpha_composite(base, overlay)
 
 
+def _label_font(size: int = 18) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # pragma: no cover - older Pillow
+        return ImageFont.load_default()
+
+
 def _label_panel(image: Image.Image, text: str) -> Image.Image:
-    bar_h = 22
+    font = _label_font(18)
+    draw_probe = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    bbox = draw_probe.textbbox((0, 0), text, font=font)
+    text_h = bbox[3] - bbox[1]
+    bar_h = max(36, text_h + 16)
     panel = Image.new("RGB", (image.width, image.height + bar_h), (32, 32, 32))
     panel.paste(image.convert("RGB"), (0, bar_h))
     draw = ImageDraw.Draw(panel)
-    draw.text((6, 4), text, fill=(240, 240, 240))
+    draw.text((10, (bar_h - text_h) // 2 - bbox[1]), text, fill=(240, 240, 240), font=font)
     return panel
 
 
@@ -66,7 +77,10 @@ def make_prediction_panel(
     *,
     titles: tuple[str, str, str, str] = ("Input", "Ground truth", "Prediction", "Errors"),
 ) -> Image.Image:
-    """Build a 4-column figure: image | GT overlay | pred overlay | error map."""
+    """Build a 4-column figure: image | GT overlay | pred overlay | error map.
+
+    Tiles are abutted (no gap) so Streamlit can split them for spaced display.
+    """
     gt_overlay = overlay_mask(image, target_rgb)
     pred_overlay = overlay_mask(image, pred_rgb)
     error_base = image.convert("RGBA")
