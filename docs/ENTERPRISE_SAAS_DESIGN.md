@@ -20,6 +20,8 @@ Turn the current research monorepo (browse NASA benchmarks → train MicroNet-ba
 **Working name:** **Amat** (Advanced Materials Analysis Technology)  
 **Tagline:** Microscopy segmentation that ships into the lab, not just the paper.
 
+> **Brand risk (v4 critique C7):** "Amat" collides with Applied Materials (NYSE: AMAT) — a dominant vendor *in this exact industry*. Treat the name as a placeholder that must be replaced before any public artifact (PyPI package, napari hub listing, domain). §19 uses the neutral placeholder `microseg` for open-source artifact names.
+
 ---
 
 ## 2. Design principles
@@ -456,6 +458,8 @@ All responses include `request_id`, resource ETag, and content digests where app
 
 Do **not** bolt multi-tenancy onto Streamlit. Treat current apps as capability prototypes.
 
+> **v4 note:** The M0–M5 *ordering* is superseded by the open-core wave plan in §19.6; the phase contents remain the reference for scope.
+
 ---
 
 ## 12. Non-goals (near term)
@@ -476,6 +480,8 @@ Do **not** bolt multi-tenancy onto Streamlit. Treat current apps as capability p
 | Agent autonomy rate | % of train/infer jobs started via tools without UI |
 | Gate quality | Production models with complete cards + dual control |
 | Enterprise readiness | SSO + audit + VPC path available for design partners |
+
+> **v4 note:** These are delivery metrics only; adoption-funnel metrics (plugin installs, lab-edition actives, conversions) are defined in §19.2.
 
 ---
 
@@ -731,4 +737,122 @@ GET    /v1/napari/bundles/{id}                    # signed layer bundle for plug
 
 ---
 
-*Companion docs:* [PLAN.md](../PLAN.md) (reproduction sprints), [PLAN_DATASET_EXPLORER.md](../PLAN_DATASET_EXPLORER.md) (current explorer). This document supersedes neither; it defines the productization path beyond paper reproduction.
+## 18. Critique of the plan (v4 review)
+
+Findings **C1–C10** from a critical re-read of §§1–17. Each is addressed by the revised strategy in §19.
+
+**C1 — Boil-the-ocean scoping.** Thirteen modules, 28 gap amendments, and five milestone phases (M0–M5) all precede first revenue. SSO, VPC, air-gap, evidence packs, measurements, automations, MCP, and a napari plugin are *all* framed as build-before-sell. No wedge is identified — the plan never answers "what is the smallest thing one design partner would pay for?" Enterprise checklists (§9) are table stakes *at contract time*, not day-one build items.
+
+**C2 — No open-source strategy despite an open foundation.** The entire capability rests on open assets: NASA's MIT-licensed models and benchmarks, `segmentation_models_pytorch`, napari, PyTorch. A closed SaaS built on this stack has no distribution advantage and invites an OSS competitor to commoditize it first. The plan's only community touchpoint (napari) is treated as an integration, not as a channel.
+
+**C3 — Buy-vs-build blindness.** The plan re-specifies commodity infrastructure from scratch: job orchestration (§4), experiment tracking (§6), model registry (§5), notifications (G10), policy engine (§8.4), ops console (G20). Each has a mature OSS incumbent. Building these consumes the capacity needed for the actual differentiators: materials-domain QC, µm-calibrated measurements, reproducibility digests, and agent-native workflows.
+
+**C4 — Frozen-in-time ML strategy.** Everything assumes the 2022 train-your-own-UNet paradigm with MicroNet v1.0 pinning. Foundation models (SAM/SAM2, µSAM for microscopy) changed labeling and few-shot segmentation economics: promptable segmentation can cut US-2's relabeling loop from hours to minutes and is exactly what the "review copilot" should call. The design never mentions them. v1.0 pinning is a *reproduction* constraint, not a *product* constraint.
+
+**C5 — No competitive positioning.** No analysis against instrument-vendor suites (Zeiss ZEN/arivis, Dragonfly), horizontal labeling platforms (Encord, V7, Roboflow), or scientific OSS (ilastik, µSAM, biapy). Without this, "enterprise UI + RBAC" describes ten products. The defensible position is the intersection: *materials-specific semantics + metrology-grade reproducibility + agent-native operations* — none of the above have all three.
+
+**C6 — Engineering metrics, no adoption funnel.** §13 measures repro integrity and gate quality but nothing about how customers arrive. There is no top-of-funnel instrument at all in a plan whose buyer (materials scientist) discovers tools through papers, GitHub, and the napari hub — not through enterprise sales calls.
+
+**C7 — Brand liability.** "Amat" is Applied Materials' ticker symbol in the same industry (noted in §1). Publishing any artifact under this name creates confusion and legal exposure.
+
+**C8 — Air-gap appliance is premature.** A full offline appliance (§4.2, G25) is among the most expensive topologies to maintain and is specified before a single cloud tenant exists. It should be contract-triggered, not roadmap-default.
+
+**C9 — Dual-audience UI conflated.** §7 designs one UI for both a metrology QA console and a scientist workbench. The stress test (US-1 vs US-4) already shows these diverge. The revised strategy resolves this: scientists get OSS tooling (napari + CLI + local UI), the commercial product focuses on the multi-user review/gate/ops surfaces.
+
+**C10 — MCP surface outruns the product.** §8.2 specifies 11+ tools including high-risk writes before the underlying resources (Matrix, ReviewTask, Notify) exist. Agent capability should trail resource maturity by one phase, not lead it.
+
+---
+
+## 19. Revised strategy — open-core
+
+### 19.1 Layering (what is open, what is paid)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ COMMERCIAL — "Enterprise plane"                             │
+│ Multi-tenant control plane, SSO/SCIM, RBAC/ABAC, gates +    │
+│ evidence packs, automations, fleet GPU, Notify, ops console,│
+│ LIMS/MES connectors, managed cloud, support/SLA             │
+├─────────────────────────────────────────────────────────────┤
+│ OPEN SOURCE — "Lab edition" (source-available core)         │
+│ Single-workspace server: dataset versions, QC, train/infer  │
+│ jobs, run tracking UI, local auth                           │
+├─────────────────────────────────────────────────────────────┤
+│ OPEN SOURCE — libraries & clients (permissive)              │
+│ microseg-domain (adapters, masks, metrics, calibration)     │
+│ microseg-napari plugin · CLI · MCP server reference         │
+│ ExperimentSpec + OpenAPI schemas · model zoo mirrors        │
+└─────────────────────────────────────────────────────────────┘
+```
+
+| Artifact | License | Why |
+|---|---|---|
+| `microseg-domain`, CLI, schemas, MCP reference | **Apache-2.0** | Maximize adoption + embedding; these are the standards play |
+| `microseg-napari` plugin | **BSD-3** (matches napari) | napari hub listing = discovery channel; friction-free for the ecosystem |
+| Lab-edition server | **ELv2 or BSL** (decide with counsel) | Self-hostable by labs, blocks hyperscaler resale; converts to enterprise |
+| Enterprise plane | **Closed** | The actual revenue product |
+
+**Commercial line test:** anything a *single scientist* needs is open; anything a *second stakeholder* (reviewer, QA, IT, finance) needs is commercial. This maps cleanly onto the stress test: US-1 runs on OSS; US-2/4/5/7 require the paid plane.
+
+### 19.2 Open source as the adoption funnel (fixes C2, C6)
+
+1. **napari hub + PyPI** — `microseg-napari` gives scientists mask overlay/edit with materials taxonomies in a tool they already use. Every plugin install is top-of-funnel.
+2. **Model zoo** — Publish fine-tuned benchmark checkpoints and model cards on HuggingFace (NASA weights are already mirrored there); each card links to the reproduction recipe run on lab edition.
+3. **Public benchmark harness** — The repo's Super/EBC reproduction becomes a public leaderboard ("bring your encoder"); credibility with exactly the researchers who become champions.
+4. **Schemas as standards** — ExperimentSpec + layer contract published Apache-2.0 so instrument vendors and LIMS can integrate without a contract.
+5. **Governance** — Lightweight: maintainer team + public roadmap + contributor guide. No foundation until traction warrants it.
+
+**Funnel metrics (replacing/augmenting §13):** plugin installs, lab-edition weekly active servers, zoo downloads, OSS→design-partner conversions, design-partner→enterprise conversions.
+
+### 19.3 Buy-vs-build corrections (fixes C3)
+
+| Was going to build (§) | Adopt instead | Keep building |
+|---|---|---|
+| Job orchestration (§4) | **Temporal** or Argo Workflows | Domain-aware job specs (train/infer/QC/measure) |
+| Run tracking (§6, G4) | **MLflow** (self-host, OSS) at least for lab edition | Frozen eval digests, evidence-pack assembly |
+| Policy engine (§8.4) | **OPA/Cedar** | Materials-specific rules (classification, dual control) |
+| IdP/SSO (§9) | **Keycloak** (lab) / WorkOS (SaaS) | Nothing |
+| Notify (G10) | **Novu** or plain provider SDKs | Event taxonomy only |
+| Ops console (G20) | **Grafana** on existing metrics | Domain SLOs only |
+| Labeling farm path (§5.2) | CVAT unchanged | — |
+
+Engineering capacity freed goes to the four real differentiators: materials QC, µm measurements, reproducibility chain, agent-native ops.
+
+### 19.4 Foundation-model track (fixes C4)
+
+- **Promptable assist:** Integrate **SAM2/µSAM** as the review copilot's engine — click/box prompts in web workbench and napari plugin produce candidate masks; human approves into a `DatasetVersion`. This collapses the US-2 relabel loop.
+- **Few-shot baseline:** Every new dataset automatically gets a µSAM zero/few-shot baseline *before* any training job — often good enough to triage whether fine-tuning is worth GPU spend (pairs with G14 cost estimate).
+- **MicroNet position:** v1.0 pinning remains the *reproduction* guarantee; the *product* treats encoders as a pluggable registry (MicroNet, ImageNet, SAM-derived) with the same digest discipline.
+
+### 19.5 Competitive position (fixes C5)
+
+| Competitor class | They have | They lack (our wedge) |
+|---|---|---|
+| Instrument vendors (Zeiss arivis, Dragonfly) | Instrument integration, 3D viz | Open ecosystem, agent-native, cross-vendor, modern MLOps |
+| Horizontal labeling (Encord, V7, Roboflow) | Polished labeling, generic MLOps | Materials semantics, µm metrology, reproducibility digests, napari-native scientists |
+| Scientific OSS (ilastik, µSAM, biapy) | Scientist trust, free | Multi-user review/gates, audit, LIMS/MES, support |
+
+Positioning sentence: *the open, agent-native segmentation stack for materials labs — free where scientists work, paid where organizations need control.*
+
+### 19.6 Re-sequenced roadmap (fixes C1, C8, C10; supersedes §11 ordering)
+
+| Wave | Ships | Gate to next wave |
+|---|---|---|
+| **W0 — Open foundation** | `microseg-domain` + CLI + napari plugin v0 + schemas, extracted from this repo; benchmark harness public | Plugin listed on napari hub; external user files first issue |
+| **W1 — Lab edition** | Single-workspace server (dataset versions, QC, Temporal-backed train/infer, MLflow tracking); SAM-assist in plugin | 3+ external labs self-hosting weekly |
+| **W2 — Design partners** | Hosted lab edition + review queue, share links, Notify (buy), Matrix | 2 paying design partners using review/gates |
+| **W3 — Enterprise plane** | Multi-tenant, SSO/SCIM, dual-control gates, evidence packs, automations, ops | First enterprise contract |
+| **W4 — Enterprise pack** | Classification/ABAC, LIMS/MES connectors, BYOC/VPC; **air-gap only when a signed contract requires it** | — |
+
+MCP tools ride one wave behind their resources: read tools in W1, job writes in W2, promotion/export in W3 (fixes C10). The G1–G28 register remains valid; each gap now lands in the wave where its stakeholder first pays.
+
+### 19.7 Risks of open-core (stated, not hidden)
+
+- **Strip-mining:** mitigated by ELv2/BSL on the server; permissive layers are deliberately commoditized (standards play).
+- **Community cost:** plugin + issues need real maintainer time; budget it or the funnel poisons itself.
+- **Free-rider labs never convert:** acceptable — they are the reference network that closes enterprise deals.
+- **License friction with NASA MIT assets:** none (MIT is compatible everywhere), but model-zoo cards must attribute NASA and mark derivations clearly.
+
+---
+
+*Companion docs:* [PLAN.md](../PLAN.md) (reproduction sprints), [PLAN_DATASET_EXPLORER.md](../PLAN_DATASET_EXPLORER.md) (current explorer). This document supersedes neither; it defines the productization path beyond paper reproduction. §§18–19 revise the strategy of §§1–17; where they conflict, §19 wins.
